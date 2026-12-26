@@ -95,6 +95,9 @@ globalThis.CO_GRAB ||= (() => {
       card.dataset.coTitle = el.title || el.getAttribute('aria-label') || ''
       const media = el.dataset.mediaId || el.getAttribute('data-media_comment_id')
       if (media) card.dataset.coMedia = media
+      // Your own handed-in work is shown by an outside viewer. Its address says which file it is.
+      try { const b = new URL(card.dataset.coEmbed).searchParams.get('blob'), j = b && JSON.parse(atob(b.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); if (j?.attachment_id) card.dataset.coFile = String(j.attachment_id) } catch {}
+      if (/canvadoc|[?&](verifier|token|blob)=/i.test(card.dataset.coEmbed)) card.dataset.coEmbed = ''
       card.style.cssText = `width:${Math.round(r.width)}px;max-width:100%;min-height:${Math.min(Math.round(r.height), 600)}px`
       return card
     }
@@ -149,7 +152,7 @@ globalThis.CO_GRAB ||= (() => {
       const el = out.importNode(node, false)
       for (const a of [...el.attributes]) {
         const n = a.name.toLowerCase()
-        if (n.startsWith('on') || /^(srcset|sizes|integrity|nonce|crossorigin|autofocus|ping|formaction|action|target|loading|http-equiv)$/.test(n)) el.removeAttribute(a.name)
+        if (n.startsWith('on') || /canvadoc|session_url|ping_url/.test(n) || /^(srcset|sizes|integrity|nonce|crossorigin|autofocus|ping|formaction|action|target|loading|http-equiv)$/.test(n)) el.removeAttribute(a.name)
         else if (n === 'style' && /url\(/i.test(a.value)) el.setAttribute('style', cssText(a.value, doc.baseURI))
         else if (n === 'background') el.setAttribute(a.name, mark(a.value, 'any'))
       }
@@ -204,6 +207,9 @@ globalThis.CO_GRAB ||= (() => {
   function info() {
     const nav = performance.getEntriesByType('navigation')[0]
     const more = [...document.querySelectorAll('a[href]')].filter(a => a.origin === location.origin && a.pathname === location.pathname && /[?&]page=\d+/.test(a.search)).map(a => a.origin + a.pathname + '?page=' + new URLSearchParams(a.search).get('page'))
+    // Your finished attempts at this quiz. These show results and never start anything.
+    const quiz = /^\/courses\/\d+\/quizzes\/\d+$/.test(location.pathname) && location.pathname
+    if (quiz) for (const a of document.querySelectorAll('a[href]')) if (a.origin === location.origin && a.pathname === quiz + '/history' && /[?&]version=\d+/.test(a.search)) more.push(a.origin + a.pathname + a.search)
     return { url: location.href, status: nav?.responseStatus || 200, limited: /rate limit exceeded/i.test((document.body?.innerText || '').slice(0, 300)), password: !!document.querySelector('input[type=password]'), title: document.title, more: [...new Set(more)] }
   }
   return { info, settle, scrollThrough, unfold, pageCount, turnTo, copyPage }

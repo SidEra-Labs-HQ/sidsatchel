@@ -46,9 +46,23 @@
     if (p === '/dashboard') p = '/'
     p = p.replace(/\/\d+~\d+(?=\/|$)/g, x => '/' + normId(x.slice(1))).replace(/^(\/courses\/\d+)\/wiki(?=\/|$)/, '$1/pages')
     p = p.replace(/^(\/courses\/\d+\/pages\/)(.+)$/, (_, a, b) => a + slug(b))
+    if (/\/quizzes\/\d+\/history$/.test(p) && /^\d+$/.test(u.searchParams.get('version') || '')) return p + '?version=' + u.searchParams.get('version')
     const n = u.searchParams.get('co-page') ? 'co-page' : 'page'
     const v = u.searchParams.get(n)
     return p + (/^\d+$/.test(v || '') && v !== '1' ? '?' + n + '=' + v : '')
   }
-  root.COLinks = { parse, normId, slug, pageKey }
+  // What a browser can show by itself. '' means it saves the file instead.
+  const kindOf = p => /\.pdf$/i.test(p) ? 'pdf' : /\.(png|jpe?g|gif|webp|svg|bmp|avif|ico)$/i.test(p) ? 'image' : /\.(mp4|webm|m4v|ogv|mov)$/i.test(p) ? 'video' : /\.(mp3|m4a|wav|ogg|aac|flac|opus)$/i.test(p) ? 'audio' : /\.(txt|csv|json|xml|md|html?|css|js|log)$/i.test(p) ? 'text' : ''
+
+  // Which file a link is about. Canvas also puts the number after a "?" on submission and file-list pages.
+  function fileId(href, origin, courseId) {
+    let u
+    try { u = new URL(href, origin) } catch { return null }
+    const own = u.origin === origin || /\.instructure\.com$/.test(u.hostname)
+    const q = own && ((/\/submissions\/[^/]+\/?$/.test(u.pathname) && u.searchParams.get('download')) || (/\/files(\/folder\/.*)?\/?$/.test(u.pathname) && u.searchParams.get('preview')))
+    if (q && /^\d+(~\d+)?$/.test(q)) return normId(q)
+    const l = parse(href, origin, courseId)
+    return l && l.kind === 'file' ? l.id : null
+  }
+  root.COLinks = { parse, normId, slug, pageKey, kindOf, fileId }
 })(globalThis)

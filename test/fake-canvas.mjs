@@ -40,6 +40,9 @@ export async function startFake({ limitEvery = 0 } = {}) {
   file(601, 'my essay.pdf', 'application/pdf', pdf('My essay'), 99, { hiddenFromList: true })
   file(602, 'reply photo.png', 'image/png', png(40, 40, [200, 60, 60]), 99, { hiddenFromList: true })
   file(603, 'Linked only.pdf', 'application/pdf', pdf('Linked only'), 98, { hiddenFromList: true })
+  file(606, 'Hidden but linked.pdf', 'application/pdf', pdf('Hidden but linked'), 31, { hidden: true, hidden_for_user: true })
+  file(604, 'Events.pdf', 'application/pdf', pdf('Events'), 97, { hiddenFromList: true })
+  file(605, 'Button only.pdf', 'application/pdf', Buffer.from(Array.from({ length: 5000 }, (_, i) => i % 256)), 97, { hiddenFromList: true })
   const fjson = f => { const { body, hiddenFromList, ...r } = f; return { ...r, url: f.url ?? `${O}/files/${f.id}/download?download_frd=1&verifier=v${f.id}` } }
   const card = png(600, 300, [40, 90, 160])
 
@@ -51,7 +54,7 @@ export async function startFake({ limitEvery = 0 } = {}) {
     { id: '1004', access_restricted_by_date: true }
   ]
   const lesson = () => `<h2 id="top">Leaves</h2><p>${ctl.lessonText}</p><p><img src="${O}/courses/1001/files/502/preview" alt="A leaf" width="320" data-api-endpoint="x"></p>
-    <p><a id="to-assign" href="${O}/courses/1001/assignments/301">Do the essay</a> <a id="to-file" href="${O}/courses/1001/files/501?wrap=1">Slides</a> <a id="to-linked" href="/courses/1001/files/603/download?wrap=1">Linked file</a> <a id="to-page" href="/courses/1001/pages/hidden-extra">Extra page</a> <a id="to-out" href="https://example.org/plants">Outside</a> <a id="to-locked" href="/courses/1001/files/506">Answers</a> <a id="to-hist" href="/courses/1002">History course</a></p>
+    <p><a id="to-assign" href="${O}/courses/1001/assignments/301">Do the essay</a> <a id="to-file" href="${O}/courses/1001/files/501?wrap=1">Slides</a> <a id="to-linked" href="/courses/1001/files/603/download?wrap=1">Linked file</a> <a id="to-once" href="/courses/1001/quizzes/702">Quiz two</a> <a id="to-page" href="/courses/1001/pages/hidden-extra">Extra page</a> <a id="to-out" href="https://example.org/plants">Outside</a> <a id="to-locked" href="/courses/1001/files/506">Answers</a> <a id="pop" class="instructure_file_link preview_in_overlay" title="Week 1 slides.pdf" href="${O}/courses/1001/files/501?wrap=1">Slides</a><a id="pop-down" class="file_download_btn" role="button" download href="${O}/courses/1001/files/501/download?download_frd=1">down</a> <a id="hid" class="preview_in_overlay" href="${O}/courses/1001/files/606?wrap=1">Hidden</a> <a id="far" class="preview_in_overlay" title="Events.pdf" href="${O}/courses/2002/files/604?wrap=1">Events</a> <a id="far2" class="preview_in_overlay" title="Button only.pdf" href="${O}/courses/2002/files/605?wrap=1">Button only</a> <a id="no" class="preview_in_overlay" title="Never.pdf" href="${O}/courses/2002/files/699?wrap=1">Never</a> <a id="to-hist" href="/courses/1002">History course</a></p>
     <p><img class="equation_image" src="/equation_images/x%255E2" alt="LaTeX: x^2"></p>
     <iframe title="Welcome video" src="${O}/media_objects_iframe/m-abc123?type=video" width="400" height="225"></iframe>
     <iframe title="Plant film" src="${F}/embed/film" width="400" height="225"></iframe>`
@@ -115,6 +118,9 @@ export async function startFake({ limitEvery = 0 } = {}) {
     if (path === '/users/self/groups') return list([])
     if (path === '/brand_variables') { res.writeHead(302, { location: F + '/brand.json' }); return res.end() }
     const fm = /^\/files\/(\d+)$/.exec(path)
+    const far = /^\/courses\/2002\/files\/(\d+)$/.exec(path)
+    if (far) return far[1] === '604' ? send(fjson(files[604])) : no(403)
+    if (fm && ['604', '605', '699'].includes(fm[1])) return no(403)
     if (fm) { const f = files[fm[1]]; return !f || fm[1] === '508' ? no(404, { errors: [{ message: 'The specified resource does not exist.' }] }) : send(fjson(f)) }
     if (!m || !courses.some(c => c.id === m[1] && c.name)) return no(404)
     const rest = m[2] || '', bio = m[1] === '1001'
@@ -127,6 +133,7 @@ export async function startFake({ limitEvery = 0 } = {}) {
     if (!bio) return rest === '/discussion_topics' ? list([]) : no(401)
     if (rest === '/front_page') return send(pj(pages().welcome))
     if (rest === '/pages') return list(Object.values(pages()).map(p => { p = pj(p); if (p.url === 'topic-3') delete p.body; return p }))
+    if (rest === '/quizzes/702') return send({ id: '702', title: 'One look only', one_time_results: true, html_url: `${O}${C}/quizzes/702` })
     let x
     if ((x = /^\/pages\/(.+)$/.exec(rest))) { const p = { ...pages(), ...hidden }[decodeURIComponent(x[1])]; return p ? send(pj(p)) : no(404) }
     if (rest === '/assignment_groups') return list([{ id: '1', name: 'Homework', position: 1, group_weight: 60 }, { id: '2', name: 'Quizzes', position: 2, group_weight: 40 }])
@@ -197,14 +204,17 @@ export async function startFake({ limitEvery = 0 } = {}) {
     if (rest === '/announcements') return see('Announcements', '<div id="news"></div>', { ...o, news: news().map(n => [n.title, n.html_url]) })
     if (rest === '/assignments') return see('Assignments', assignments().map(a => `<p><a href="${a.html_url}">${a.name}</a></p>`).join(''), o)
     if (rest === '/assignments/302') return go(C + '/quizzes/701')
+    if (rest === '/quizzes/702') { log.tools++; return see('ONE TIME RESULTS', '', o) }
+    if (rest === '/quizzes/701/history') return see('Attempt ' + u.searchParams.get('version'), '<p>Question 1: your answer was fern, 5 / 5 pts</p>', o)
     if (rest === '/assignments/syllabus') return see('Syllabus', '<p>Be kind.</p>', o)
     if (rest === '/assignments/303') { log.tools++; return see('tool', '', o) }
-    if (rest === '/assignments/301/submissions/77') return see('Submission Details', 'Good work', o)
+    if (rest === '/assignments/301/submissions/77') return see('Submission Details', 'Good work <iframe id="preview_frame" width="700" height="300" src="' + C + '/assignments/301/submissions/77/preview"></iframe>', o)
+    if (rest === '/assignments/301/submissions/77/preview') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(`<!doctype html><a class="file-upload-submission-info__link" href="${O}${C}/assignments/301/submissions/77?download=601">my essay.pdf</a> <a class="modal_preview_link" data-dialog-title="my essay.pdf" data-canvadoc_session_url="/api/v1/canvadoc_session?blob=SECRETTOKEN" href="${O}${C}/assignments/301/submissions/77?download=601">View Feedback</a>`) }
     if ((x = /^\/assignments\/(\d+)$/.exec(rest))) { const a = assignments().find(a => a.id === x[1]); return see(a.name, a.description || 'This assignment is locked', o) }
     if (rest === '/discussion_topics') return see('Discussions', topics().map(t => `<p><a href="${t.html_url}">${t.title}</a></p>`).join(''), o)
     if (rest === '/discussion_topics/402') return see('broken', '', { status: 401 })
     if ((x = /^\/discussion_topics\/(\d+)$/.exec(rest))) { const t = [...topics(), ...news()].find(t => t.id === x[1]); return see(t.title, t.message + (t.id === '401' ? '<p>Fern!</p><textarea>draft</textarea><input type="checkbox" checked>' : ''), o) }
-    if (rest === '/quizzes/701') return see('Reading quiz', '<a href="/courses/1001/quizzes/701/take">Take the Quiz</a>', o)
+    if (rest === '/quizzes/701') return see('Reading quiz', '<a href="/courses/1001/quizzes/701/take">Take the Quiz</a> <a id="attempt-1" href="/courses/1001/quizzes/701/history?quiz_submission_id=9&version=1">Attempt 1</a> <a id="attempt-2" href="/courses/1001/quizzes/701/history?quiz_submission_id=9&version=2">Attempt 2</a><p>Score for this attempt: 9</p>', o)
     if (/take/.test(rest)) { log.tools++; return see('QUESTIONS', '', o) }
     if ((x = /^\/files\/(\d+)$/.exec(rest))) { const f = files[x[1]]; return see(f.display_name, `<h2>${esc(f.display_name)}</h2><a id="download" download href="/courses/1001/files/${f.id}/download?download_frd=1">Download</a> (${f.size} bytes)<br><iframe id="doc" width="700" height="400" src="${F}/embed/film"></iframe>`, o) }
     if (rest.startsWith('/files/folder/')) return see('Folder', decodeURIComponent(rest.split('/').pop()), o)

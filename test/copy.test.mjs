@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync, existsSync } from 'node:fs'
+import { readFileSync, readdirSync, existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { fake, out, shots, copy, unzip, offline } from './helper.mjs'
+import { fake, out, downs, shots, copy, unzip, offline } from './helper.mjs'
 
 let first
 
@@ -29,7 +29,7 @@ test('no secrets are left in the copy', () => {
 })
 test('everything that failed is listed with a reason', () => {
   const all = first.issues.join('\n')
-  for (const x of [/Broken\.pdf.*cut short/, /Answers\.pdf.*locked until later/i, /Gone\.pdf/, /Post first.*post your own/i, /Final key.*June/, /Locked project/, /1 page.*viewed/]) assert.match(all, x)
+  for (const x of [/Broken\.pdf.*cut short/, /Answers\.pdf.*locked until later/i, /Gone\.pdf/, /Post first.*post your own/i, /Final key.*June/, /Locked project/, /One look only.*only once/, /1 page.*viewed/]) assert.match(all, x)
 })
 test('files arrive whole, even with awkward names', () => {
   const root = join(out, 'courses/BIO-101 1001/Files')
@@ -52,7 +52,7 @@ test('opens offline and looks like the real pages', { timeout: 60000 }, async ()
   assert.match(l.nav, /file:.*assets/)
   assert.equal(l.drawn, 'data:image/png')
   assert.deepEqual(l.broken, [])
-  assert.deepEqual(l.scripts, ['links.js', 'map.js', 'offline.js'])
+  assert.deepEqual(l.scripts.sort(), ['files.js', 'links.js', 'map.js', 'offline.js'])
   // The school logo sits in a style variable. Load each picture address to prove it is really there.
   const logos = await p.eval(async () => {
     const url = s => /url\("(.+?)"\)/.exec(getComputedStyle(document.querySelector(s)).backgroundImage)?.[1]
@@ -71,7 +71,48 @@ test('opens offline and looks like the real pages', { timeout: 60000 }, async ()
   const href = s => p.eval(s => document.querySelector(s).getAttribute('href'), s)
   assert.match(await href('#to-linked'), /Linked%20only\.pdf$/)
   assert.equal(await href('#to-out'), 'https://example.org/plants')
-  assert.match(await href('#to-locked'), /simple\.html/)
+  // File links open a pop-up like Canvas's, and Download saves the exact file.
+  const popup = async (sel, frame) => { await p.press(sel, frame); await p.until(() => !!document.getElementById('co-file')); const t = await p.eval(() => ({ text: document.getElementById('co-file').innerText, src: document.querySelector('#co-file iframe')?.src })); return t }
+  const saved = async (name, body) => { const f = join(downs, name); for (let i = 0; i < 100 && !existsSync(f); i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 300)); assert.deepEqual(readFileSync(f), body, name); rmSync(f) }
+  const shut = () => p.eval(() => { document.getElementById('co-file-close').click(); return !document.getElementById('co-file') })
+  assert.match((await popup('#pop')).src, /Week%201%20slides\.pdf$/)
+  if (shots) { await new Promise(r => setTimeout(r, 1500)); await p.shot(join(shots, 'popup.png')) }
+  await p.press('#co-file-save')
+  await saved('Week 1 slides.pdf', fake.files[501].body)
+  assert.ok(await shut())
+  await p.press('#pop-down')
+  await saved('Week 1 slides.pdf', fake.files[501].body)
+  assert.match((await popup('#far')).src, /Events\.pdf$/, 'a file kept in another course')
+  await shut(); await popup('#far2')
+  await p.press('#co-file-save')
+  await saved('Button only.pdf', fake.files[605].body)
+  await shut()
+  assert.match((await popup('#hid')).src, /Hidden%20but%20linked\.pdf$/, 'left out of the file list, but linked for you')
+  await shut()
+  assert.match((await popup('#no')).text, /Never\.pdf[\s\S]*not in your copy[\s\S]*no longer on Canvas/)
+  await shut()
+  assert.match((await popup('#to-locked')).text, /locked until later/)
+  await shut()
+  // Search
+  const key = (k, code, modifiers = 0) => p.s('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: k === 'Escape' ? 27 : k === 'Enter' ? 13 : 75, modifiers }).then(() => p.s('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code }))
+  const look4 = async t => { await key('k', 'KeyK', 2); await p.until(() => !!document.getElementById('co-search')); await p.s('Input.insertText', { text: t }); return p.until(() => { const a = [...document.querySelectorAll('#co-search a')]; return a.length && a.map(a => a.innerText) }) }
+  assert.match((await look4('topic text 7'))[0], /Topic 7[\s\S]*Page in Biology/)
+  await key('Escape', 'Escape')
+  assert.equal(await p.eval(() => !!document.getElementById('co-search')), false)
+  assert.match((await look4('lab data'))[0], /Lab data\.xlsx[\s\S]*File in/)
+  if (shots) await p.shot(join(shots, 'search.png'))
+  await key('Enter', 'Enter')
+  assert.match((await p.until(() => document.getElementById('co-file')?.innerText)), /Lab data\.xlsx/)
+  assert.ok(await shut())
+  // Work you handed in, from the submission page.
+  const lesson = await p.eval(() => location.href)
+  await p.goto(pathToFileURL(join(out, 'pages', readdirSync(join(out, 'pages')).find(f => f.startsWith('courses-1001-assignments-301-submissions-77')))).href)
+  await p.until(() => document.getElementById('preview_frame').contentDocument?.querySelector('.modal_preview_link')?.getAttribute('href').startsWith('../courses'))
+  assert.match((await popup('.modal_preview_link', '#preview_frame')).src, /my%20essay\.pdf$/)
+  await shut()
+  await p.press('.file-upload-submission-info__link', '#preview_frame')
+  await saved('my essay.pdf', fake.files[601].body)
+  await p.goto(lesson)
   await p.click('#to-page', 'Hidden extra')
   await p.click('.tab-modules', 'Modules')
   assert.equal(await p.eval(() => getComputedStyle(document.querySelector('.context_module .content')).display), 'block', 'modules were unfolded')
@@ -90,6 +131,9 @@ test('opens offline and looks like the real pages', { timeout: 60000 }, async ()
   assert.equal(await href('#item-906'), 'https://example.org/society')
   await p.until(() => document.querySelector('#item-905').href.startsWith('file:'))
   await p.click('#item-905', 'Reading quiz')
+  assert.match(await p.eval(() => document.body.innerText), /Score for this attempt: 9/)
+  await p.click('#attempt-2', 'Attempt 2')
+  assert.match(await p.eval(() => document.body.innerText), /your answer was fern/)
   await p.click('.tab-assignments', 'Assignments')
   await p.click('.tab-announcements', 'Announcements')
   assert.match(await p.eval(() => document.getElementById('news').innerText), /News 1/)
@@ -123,6 +167,8 @@ test('the simple view covers what was not captured', { timeout: 60000 }, async (
   await open('#/go?' + encodeURIComponent(fake.origin + '/conversations'), 'Not in this copy')
   await open('#/courses/1001/files/506', 'locked until later')
   await open('#/courses/1001/files/501', 'Open file')
+  await p.eval(() => [...document.querySelectorAll('a')].find(a => a.textContent === 'Download').click())
+  { const f = join(downs, 'Week 1 slides.pdf'); for (let i = 0; i < 100 && !existsSync(f); i++) await new Promise(r => setTimeout(r, 100)); assert.ok(existsSync(f)); rmSync(f) }
   if (shots) { await new Promise(r => setTimeout(r, 1500)); await p.shot(join(shots, 'simple-file.png')) }
   await open('#/courses/1001/discussions/401', 'Newest reply')
   assert.equal(await p.eval(() => window.hacked), undefined, 'scripts in posts never run')

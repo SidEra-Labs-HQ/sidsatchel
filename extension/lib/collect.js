@@ -48,14 +48,17 @@ export async function collectCourse({ canvas, card, dir, old, state, options, gr
   // Copies missing entries over from the earlier copy.
   const fill = (key, o, test) => Object.entries(o[key] || {}).map(([k, v]) => !d[key][k] && test(v) && (d[key][k] = v))
 
-  function addFile(f, folder, listed) {
+  function addFile(f, folder, listed, byLink) {
     const id = normId(f.id)
+    // "Hidden" only means left out of the file list. If a page links to it, Canvas lets you open it from there.
+    const open = byLink && f.url && !blocked(f)
+    if (open && d.files[id]?.hidden) { const at = issues.findIndex(i => i.type === 'File' && i.url === d.files[id].url); if (at >= 0) issues.splice(at, 1); delete d.files[id] }
     if (d.files[id]) { if (listed) d.files[id].listed = true; return id }
     const name = f.display_name || f.filename || 'file'
     const rec = d.files[id] = { name, size: f.size, type: f['content-type'] || '', at: f.modified_at || f.updated_at, folder: f.folder_id ? normId(f.folder_id) : null, url: `${courseUrl}/files/${f.id}` }
     if (listed) rec.listed = true
     if (f.media_entry_id && f.media_entry_id !== 'maybe') { rec.media = f.media_entry_id; d.media[f.media_entry_id] = id }
-    if (blocked(f) || f.hidden_for_user || !f.url) rec.why = blocked(f) ? why(f) : LOCKED
+    if (blocked(f) || (f.hidden_for_user && !open) || !f.url) { rec.why = blocked(f) ? why(f) : LOCKED; rec.hidden = (f.hidden_for_user && !blocked(f)) || undefined }
     else if (f.upload_status && f.upload_status !== 'success') rec.why = 'The file never finished uploading to Canvas'
     else if (options.maxBytes != null && f.size > options.maxBytes) rec.why = 'Bigger than the size limit you chose'
     if (rec.why) { problem('File', name, rec.why, rec.url); return id }
@@ -68,6 +71,14 @@ export async function collectCourse({ canvas, card, dir, old, state, options, gr
     return id
   }
   const attach = (list, folder) => (list || []).filter(Boolean).map(f => addFile(f, folder))
+
+  function addQuiz(q) {
+    const lock = blocked(q)
+    d.quizzes[normId(q.id)] = {
+      title: q.title, text: lock ? '' : read(q.description), due: q.due_at, points: q.points_possible, count: q.question_count, minutes: q.time_limit,
+      attempts: q.allowed_attempts, once: q.one_time_results || undefined, assignment: q.assignment_id ? normId(q.assignment_id) : undefined, url: q.html_url || `${courseUrl}/quizzes/${q.id}`, why: lock ? why(q) : undefined
+    }
+  }
 
   function addPage(p, listed) {
     const key = slug(p.url)
@@ -205,13 +216,7 @@ export async function collectCourse({ canvas, card, dir, old, state, options, gr
       (await canvas.list(base + '/discussion_topics')).forEach(t => addTopic(t, false, true))
     }),
     has('quizzes') && part(o => fill('quizzes', o, () => true), 'Quizzes', async () => {
-      for (const q of await canvas.list(base + '/quizzes')) {
-        const lock = blocked(q)
-        d.quizzes[normId(q.id)] = {
-          title: q.title, text: lock ? '' : read(q.description), due: q.due_at, points: q.points_possible, count: q.question_count, minutes: q.time_limit,
-          attempts: q.allowed_attempts, assignment: q.assignment_id ? normId(q.assignment_id) : undefined, url: q.html_url || `${courseUrl}/quizzes/${q.id}`, why: lock ? why(q) : undefined
-        }
-      }
+      for (const q of await canvas.list(base + '/quizzes')) addQuiz(q)
     }),
     has('files') && part(o => [(d.folders = o.folders).length, fill('files', o, () => true)], 'Files', async () => {
       const [folders, files] = await Promise.all([canvas.list(base + '/folders'), canvas.list(base + '/files')])
@@ -263,19 +268,31 @@ export async function collectCourse({ canvas, card, dir, old, state, options, gr
       addTopic(await canvas.get(`${base}/discussion_topics/${id}`))
       await readReplies(d.discussions[id])
     },
-    file: async (id, url, verifier) => {
-      if (d.files[id]) return
-      const f = await canvas.get('/files/' + id, verifier ? { verifier } : {})
+    file: async (id, url, verifier, from, name) => {
+      if (d.files[id] && !d.files[id].hidden) return
+      const q = verifier ? { verifier } : {}
+      let f
+      // Teachers often link to a file kept in another course. Ask there too, then try the link's own Download button.
+      try { f = await canvas.get('/files/' + id, q) } catch (e) {
+        if (isStop(e) || !from || !/denied|missing/.test(e.kind)) throw e
+        try { f = await canvas.get(`/courses/${from}/files/${id}`, q) } catch (e2) {
+          if (isStop(e2) || e2.kind !== 'denied' || !/\.[a-z0-9]{2,5}$/i.test(name || '')) throw e2
+          f = { id, display_name: name, url: `${origin}/courses/${from}/files/${id}/download?download_frd=1`, 'content-type': /\.pdf$/i.test(name) ? 'application/pdf' : 'application/octet-stream' }
+        }
+      }
       if (verifier && f.url && !/[?&]verifier=/.test(f.url)) f.url += (f.url.includes('?') ? '&' : '?') + 'verifier=' + encodeURIComponent(verifier)
-      addFile(f, ['Linked files'])
+      addFile(f, ['Linked files'], false, true)
+    },
+    quiz: async id => {
+      if (!d.quizzes[id]) addQuiz(await canvas.get(`${base}/quizzes/${id}`))
     }
   }
-  const NAMES = { page: 'Page', assignment: 'Assignment', discussion: 'Discussion', file: 'File' }
-  async function want(kind, id, name, url, verifier) {
+  const NAMES = { quiz: 'Quiz', page: 'Page', assignment: 'Assignment', discussion: 'Discussion', file: 'File' }
+  async function want(kind, id, name, url, verifier, from) {
     const key = kind + ' ' + id
     if (!id || asked.has(key)) return
     asked.add(key)
-    try { await fetchers[kind](id, url, verifier) } catch (e) {
+    try { await fetchers[kind](id, url, verifier, from, name) } catch (e) {
       if (isStop(e)) throw e
       if (kind === 'file' && !d.files[id]) d.files[id] = { name: name || 'File', why: e.message, url }
       problem(NAMES[kind], name || url, e.message, url)
@@ -291,7 +308,7 @@ export async function collectCourse({ canvas, card, dir, old, state, options, gr
       if (!l) continue
       const name = (el.getAttribute('title') || el.getAttribute('alt') || el.textContent || '').trim().slice(0, 120)
       if (l.kind === 'file' && el.localName === 'a' && l.course === cid) linked.add(l.id)
-      if (l.kind === 'file') found.push(['file', l.id, name, l.url, l.verifier])
+      if (l.kind === 'file') found.push(['file', l.id, name, l.url, l.verifier, l.course])
       else if (l.course === cid && fetchers[l.kind]) found.push([l.kind, l.id, name, l.url])
       else if (l.kind === 'other' && el.localName === 'img' && !d.assets[l.url]) {
         d.assets[l.url] = ''
@@ -301,8 +318,10 @@ export async function collectCourse({ canvas, card, dir, old, state, options, gr
     return found
   }
   note('Linked items')
+  // Quizzes exist even when the course hides its Quizzes menu.
+  await Promise.all(Object.values(d.assignments).filter(a => a.quiz).map(a => want('quiz', a.quiz, a.title, `${courseUrl}/quizzes/${a.quiz}`)))
   await Promise.all(d.modules.flatMap(m => m.items).filter(i => !i.why).map(i => {
-    const kind = { File: 'file', Page: 'page', Assignment: 'assignment', Discussion: 'discussion' }[i.type]
+    const kind = { File: 'file', Page: 'page', Assignment: 'assignment', Discussion: 'discussion', Quiz: 'quiz' }[i.type]
     return kind && want(kind, i.ref, i.title, i.url)
   }))
   while (texts.length) await Promise.all(texts.splice(0).flatMap(scan).map(x => want(...x)))

@@ -3,11 +3,36 @@
   'use strict'
   const M = window.CANVAS_MAP
   if (!M) return
-  const { parse, pageKey } = window.COLinks
+  const { parse, pageKey, fileId } = window.COLinks
   const up = '../'
   const enc = p => up + p.split('/').map(encodeURIComponent).join('/')
   const here = M.keys[decodeURIComponent(location.pathname.split('/').pop())]
   const course = (/^\/courses\/(\d+)/.exec(here || '') || [])[1]
+
+  // Saved pages only ask for this file, so the pop-up and Download button are added from here.
+  const add = src => new Promise(ok => { const s = document.createElement('script'); s.src = up + src; s.onload = () => ok(true); s.onerror = () => ok(false); document.head.append(s) })
+  const tools = add('viewer/files.js').then(() => window.CO_FILES)
+  const info = (id, a, raw) => ({ id, up, path: M.files[id], save: !!M.saves?.[id], why: M.why?.[id], url: raw, name: M.files[id] ? '' : (a.getAttribute('title') || a.dataset.dialogTitle || a.textContent).trim().slice(0, 150) })
+  // Works like Canvas: a file link opens a pop-up, and a download link saves the file.
+  function fileLink(a, raw) {
+    const id = fileId(raw, M.origin, course)
+    if (!id) return false
+    let u
+    try { u = new URL(raw, M.origin) } catch { return false }
+    const pop = a.matches('.modal_preview_link,.preview_in_overlay,.instructure_file_link,.file_preview_link') || u.searchParams.has('preview')
+    const down = !pop && (a.matches('.file_download_btn') || /\/download$/.test(u.pathname) || u.searchParams.has('download'))
+    const key = pageKey(u.href, M.origin)
+    if (!pop && !down && M.pages[key]) return false
+    const f = info(id, a, raw)
+    a.setAttribute('href', f.path ? enc(f.path) : '#')
+    a.removeAttribute('download')
+    a.addEventListener('click', e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return
+      e.preventDefault(); e.stopPropagation()
+      tools.then(t => t ? (down ? t.save(f) : t.show(f)) : f.path && window.open(enc(f.path)))
+    })
+    return true
+  }
 
   function target(href) {
     let u
@@ -24,6 +49,7 @@
     for (const a of doc.querySelectorAll('a[href],area[href]')) {
       const raw = a.getAttribute('href')
       if (!/^https?:/i.test(raw)) { if (raw === '#') a.addEventListener('click', e => e.preventDefault()); continue }
+      if (fileLink(a, raw)) continue
       const t = target(raw)
       if (t && !t.out) { a.setAttribute('href', t.to); a.removeAttribute('download'); if (t.file) a.target = '_blank'; else if (doc !== document) a.target = '_top' } else { if (t) a.href = t.out; a.target = '_blank'; a.rel = 'noopener noreferrer' }
     }
@@ -37,12 +63,12 @@
   function embed(box, doc) {
     const url = box.dataset.coEmbed
     const l = url && parse(url, M.origin, course)
-    const id = (box.dataset.coMedia && M.media[box.dataset.coMedia]) || (l && l.kind === 'media' && M.media[l.id]) || (l && l.kind === 'file' && l.id)
+    const id = (box.dataset.coMedia && M.media[box.dataset.coMedia]) || (l && l.kind === 'media' && M.media[l.id]) || (l && l.kind === 'file' && l.id) || box.dataset.coFile
     const path = id && M.files[id]
     const kind = path && (/\.(mp4|webm|mov|m4v|ogv)$/i.test(path) ? 'video' : /\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(path) ? 'audio' : 0)
     if (kind) { const v = doc.createElement(kind); v.controls = true; v.src = enc(path); v.style.maxWidth = '100%'; v.style.width = box.style.width; box.replaceWith(v); return }
     // On a file's own page the preview comes from the saved file.
-    const own = (/\/files\/(\d+)$/.exec(here || '') || [])[1], file = own && M.files[own]
+    const own = (/\/files\/(\d+)$/.exec(here || '') || [])[1] || box.dataset.coFile, file = own && M.files[own]
     if (file && /\.(pdf|png|jpe?g|gif|webp|svg|bmp|txt)$/i.test(file)) {
       const pic = !/\.(pdf|txt)$/i.test(file), v = doc.createElement(pic ? 'img' : 'iframe')
       v.src = enc(file); v.style.cssText = pic ? 'max-width:100%' : 'width:100%;height:80vh;border:1px solid #C7CDD1'
@@ -88,5 +114,12 @@
     if (part && b.hasAttribute('aria-expanded')) { const on = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(on)); shown(part, on) }
   })
   document.addEventListener('submit', e => e.preventDefault(), true)
+  let search
+  document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k') return
+    e.preventDefault()
+    search ||= Promise.all([add('data/search.js'), add('viewer/search.js')])
+    search.then(() => window.CO_SEARCH?.(links))
+  })
   links(document)
 })()

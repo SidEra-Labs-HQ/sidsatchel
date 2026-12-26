@@ -291,7 +291,7 @@
     if (!f) return missing(c, 'files')
     const src = f.path && local(f.path)
     const view = !src ? cannot('This file was not copied: ' + f.why, f.url) : /^image\//.test(f.type) ? h('img', { class: 'fileview', src, alt: f.name }) : /^video\//.test(f.type) ? h('video', { class: 'fileview', src, controls: true }) : /^audio\//.test(f.type) ? h('audio', { src, controls: true }) : /pdf/.test(f.type) ? h('iframe', { class: 'fileview', src, title: f.name }) : /\.(txt|html?)$/i.test(f.path) ? h('iframe', { class: 'fileview', src, sandbox: '', title: f.name }) : note(fileIcon(f), false, 'This kind of file opens in its own program. Use the button above.')
-    frame(c, 'files', [[label(c, 'files'), c.tabs.some(t => t.id === 'files') ? to(c, 'files') : null], [f.name]], [h('h1', {}, f.name), src && h('div', { class: 'tools' }, h('a', { class: 'btn main', href: src, target: '_blank' }, 'Open file'), h('span', { class: 'soft', style: 'align-self:center' }, size(f.size))), view])
+    frame(c, 'files', [[label(c, 'files'), c.tabs.some(t => t.id === 'files') ? to(c, 'files') : null], [f.name]], [h('h1', {}, f.name), src && h('div', { class: 'tools' }, h('a', { class: 'btn main', href: src, onclick: e => { e.preventDefault(); window.CO_FILES.save({ id, up: '', path: f.path, save: f.save }) } }, 'Download'), h('a', { class: 'btn', href: src, target: '_blank' }, 'Open file'), h('span', { class: 'soft', style: 'align-self:center' }, size(f.size))), view])
   }
   function quiz(c, id) {
     const q = c.quizzes[id]

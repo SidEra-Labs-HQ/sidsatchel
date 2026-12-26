@@ -27,7 +27,9 @@ export async function planCourse(c, me, { openUnviewed } = {}) {
   const linked = new Set(c.linked || [])
   // Opening these would tick them off as "viewed" on Canvas, so the backup view is used unless you agree.
   if (!openUnviewed) for (const i of items) if (i.rule === 'must_view' && !i.done) skip.add({ Page: 'page', Assignment: 'assignment', Discussion: 'discussion', Quiz: 'quiz', File: 'file' }[i.type] + ' ' + i.ref)
-  const ok = (kind, id) => !skip.has(kind + ' ' + id)
+  // Some teachers show quiz results only once. Opening the page would use that up, so it is left for you.
+  const once = id => !c.quizzes[id] || c.quizzes[id].once
+  const ok = (kind, id) => !skip.has(kind + ' ' + id) && !(kind === 'quiz' && once(id))
   const menu = c.tabs.map(t => t.id).join()
   const stamp = x => hash(FORMAT + menu + JSON.stringify(x))
 
@@ -52,8 +54,8 @@ export async function planCourse(c, me, { openUnviewed } = {}) {
     add(a.url, a.title, await stamp(a))
     if (a.mine && (a.mine.at || a.mine.score != null || a.mine.comments.length)) add(`${base}/assignments/${id}/submissions/${me}`, a.title + ' (my submission)', await stamp([a, 'mine']))
   }
-  // Only a quiz's front page. The questions are never opened.
-  for (const [id, q] of Object.entries(c.quizzes)) if (ok('quiz', id)) add(q.url, q.title, await stamp(q))
+  // A quiz's front page, with the results of attempts you finished. A quiz is never started.
+  for (const [id, q] of Object.entries(c.quizzes)) if (ok('quiz', id)) add(q.url, q.title, await stamp([q, c.assignments[q.assignment]?.mine, 'results'])); else if (q.once) c.issues.push({ type: 'Quiz', name: q.title, reason: 'Its results can be opened only once, so the page was left for you', url: q.url })
   // Canvas's own page for each file, with its Download button. Pictures used inside pages do not need one.
   const inModules = new Set(items.filter(i => i.type === 'File').map(i => i.ref))
   for (const [id, f] of Object.entries(c.files)) if (!f.why && ok('file', id) && (inModules.has(id) || (f.listed && !/^image\//.test(f.type)) || linked.has(id))) add(`${base}/files/${id}`, f.name, await stamp([f.name, f.size, f.at]))
@@ -217,6 +219,8 @@ export class Crawler {
     const calm = await this.ask(w.tab, async () => { const ok = await CO_GRAB.settle(); await CO_GRAB.scrollThrough(); await CO_GRAB.unfold(); return await CO_GRAB.settle(25000, 250) && ok })
     this.canvas.signal?.throwIfAborted()
     const pages = await this.ask(w.tab, () => CO_GRAB.pageCount())
+    // Links are often drawn late, so they are read again now that the page is finished.
+    info.more = await this.ask(w.tab, () => CO_GRAB.info().more)
     const file = await this.write(landed, await this.ask(w.tab, () => CO_GRAB.copyPage()))
     for (let n = 2; n <= Math.min(pages, 100); n++) {
       if (!await this.ask(w.tab, n => CO_GRAB.turnTo(n), n)) break
@@ -227,7 +231,7 @@ export class Crawler {
     this.done.set(landed, file)
     this.done.set(item.key, file)
     if (!calm) item.slow = true
-    return info.more.map(url => ({ key: pageKey(url, origin), url, title: item.title + ', page ' + new URL(url).searchParams.get('page') })).filter(x => x.key && !this.done.has(x.key))
+    return info.more.map(url => ({ key: pageKey(url, origin), url, title: item.title + (/\/history$/.test(new URL(url).pathname) ? ', attempt' : ', page ' + new URL(url).searchParams.get('page')) })).filter(x => x.key && !this.done.has(x.key))
   }
 
   // The lookup table the saved pages use to find each other.
@@ -237,7 +241,8 @@ export class Crawler {
     for (const [k, v] of Object.entries(this.state.alias)) if (pages[v]) pages[k] ??= pages[v]
     for (const [k, v] of Object.entries(this.state.items)) if (pages[v]) pages[k] ??= pages[v]
     const files = Object.fromEntries(Object.entries(this.state.files).map(([k, v]) => [k.split('/')[1], v.path]))
-    return { origin: index.origin, pages, keys, files, media: this.state.media, items: this.state.itemFiles, links: this.state.itemUrls }
+    const saves = Object.fromEntries(Object.keys(this.state.saves || {}).map(id => [id, 1]))
+    return { origin: index.origin, pages, keys, files, saves, why: this.state.why || {}, media: this.state.media, items: this.state.itemFiles, links: this.state.itemUrls }
   }
 }
 

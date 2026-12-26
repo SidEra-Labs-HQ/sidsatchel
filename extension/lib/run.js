@@ -2,10 +2,12 @@
 import { Canvas, Pool, CanvasError, isStop } from './canvas.js'
 import { collectCourse, courseDir, hash } from './collect.js'
 import { planCourse, noteItems } from './crawl.js'
+import { asScript } from './store.js'
 import '../viewer/links.js'
 
-const { normId } = globalThis.COLinks
-const VIEWER = ['simple.html', 'viewer/offline.js', 'viewer/viewer.css', 'viewer/viewer.js', 'viewer/links.js', 'viewer/icons.js', 'viewer/THIRD-PARTY.txt', 'viewer/fonts/lato-400.woff2', 'viewer/fonts/lato-700.woff2', 'viewer/fonts/LATO-LICENSE.txt']
+const { normId, kindOf } = globalThis.COLinks
+const SAVE_MAX = 25 * 1048576
+const VIEWER = ['simple.html', 'viewer/offline.js', 'viewer/viewer.css', 'viewer/viewer.js', 'viewer/links.js', 'viewer/files.js', 'viewer/search.js', 'viewer/icons.js', 'viewer/THIRD-PARTY.txt', 'viewer/fonts/lato-400.woff2', 'viewer/fonts/lato-700.woff2', 'viewer/fonts/LATO-LICENSE.txt']
 const PALETTE = ['#0B7A9B', '#B3446C', '#4A7C2C', '#8A4FBE', '#C2571A', '#2F6FBF', '#A8323E', '#1F7F6B', '#7A5C1E', '#5B5FC7']
 const EXT = { 'image/svg+xml': 'svg', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }
 
@@ -48,6 +50,8 @@ export async function runCopy({ canvas, user, courses, store, options = {}, onPr
   let state = null
   try { state = JSON.parse(await store.text('data/state.json')) } catch {}
   if (!state?.files) state = { files: {}, assets: {} }
+  state.saves ??= {}
+  state.why ??= {}
   crawler = crawler?.({ canvas, store, state, options })
   if (crawler) crawler.onStart = item => { p.now = item.title; tell() }
 
@@ -66,6 +70,22 @@ export async function runCopy({ canvas, user, courses, store, options = {}, onPr
     const first = state.pages['/'] ? state.pages['/'].file : 'simple.html'
     await store.write('index.html', `<!doctype html><html lang="en"><meta charset="utf-8"><title>Canvas (offline copy)</title><meta http-equiv="refresh" content="0;url=${first}"><p><a href="${first}">Open my Canvas</a></p></html>\n`)
   }
+  // What Ctrl+K looks through in the finished copy.
+  async function saveSearch() {
+    const list = [], text = html => (new DOMParser().parseFromString(html || '', 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 5000)
+    for (const c of index.courses) {
+      const d = unwrap(await store.text(c.dir + '/course.js') || '')?.[1]
+      if (!d) continue
+      const add = (k, t, u, x) => { if (t && u) list.push({ k, t, u, c: c.name, x: text(x) || undefined }) }
+      add('Course', c.name, d.url)
+      for (const x of Object.values(d.pages)) add('Page', x.title, x.url, x.body)
+      for (const x of Object.values(d.assignments)) add('Assignment', x.title, x.url, x.text)
+      for (const x of Object.values(d.discussions)) add(x.ann ? 'Announcement' : 'Discussion', x.title, x.url, x.text)
+      for (const x of Object.values(d.quizzes)) add('Quiz', x.title, x.url, x.text)
+      for (const [id, x] of Object.entries(d.files)) if (x.path) add('File', x.name, `${d.url}/files/${id}`)
+    }
+    await store.write('data/search.js', 'window.CANVAS_SEARCH=' + JSON.stringify(list) + '\n')
+  }
   let saving = Promise.resolve(), last = Date.now()
   const saveState = force => {
     if (!force && Date.now() - last < 3000) return
@@ -83,6 +103,17 @@ export async function runCopy({ canvas, user, courses, store, options = {}, onPr
       state.files[job.key] = { path: job.path, size: job.size ?? size, at: job.at }
     }
     job.rec.path = job.path
+    await saveTwin(job)
+  }
+  // Offline pages can't save a file that the browser is able to show, so those also get a copy the Download button can use.
+  async function saveTwin(job) {
+    const size = await store.size(job.path), path = `data/save/${job.id}.js`, mark = `${job.at} ${size}`
+    if (!kindOf(job.path) || size > SAVE_MAX || size < 1) return
+    if (state.saves[job.id] !== mark || await store.size(path) < 1) {
+      await store.save(path, asScript(job.id, await store.file(job.path)))
+      state.saves[job.id] = mark
+    }
+    job.rec.save = true
   }
   async function saveAsset(job, data) {
     const have = state.assets[job.key]
@@ -163,6 +194,7 @@ export async function runCopy({ canvas, user, courses, store, options = {}, onPr
     const pic = jobs.find(j => j.card)
     if (pic) entry.image = data.assets[pic.key] || entry.image
     entry.finished = !stop
+    for (const [id, f] of Object.entries(data.files)) if (f.why) state.why[id] = f.why; else delete state.why[id]
     entry.issues = data.issues.length
     await store.write(dir + '/course.js', wrap('course', c.id, data))
     if (stop) throw stop
@@ -200,7 +232,7 @@ export async function runCopy({ canvas, user, courses, store, options = {}, onPr
   await front
   await crawler?.close()
   p.general = general
-  if (fatal?.kind !== 'full') { await saveState(true); await saving; await saveIndex() }
+  if (fatal?.kind !== 'full') { await saveState(true); await saving; await saveIndex(); await saveSearch() }
   p.phase = 'done'
   p.stopped = fatal
   tell()

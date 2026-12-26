@@ -18,7 +18,7 @@
 
 ---
 
-SidSatchel opens your Canvas pages one by one and saves each as it looks on screen: dashboard, course home, modules, assignments, grades, discussions and the rest of the course menu. It downloads the original files too. You get a zip in Downloads. Extract it, open `index.html`, and the links go to your saved pages.
+SidSatchel opens your Canvas pages one by one and saves each as it looks on screen: dashboard, course home, modules, assignments, grades, discussions and the rest of the course menu. It downloads the original files too, including the work you handed in. You get a zip in Downloads. Extract it, open `index.html`, and the links go to your saved pages.
 
 It works in Brave, Chrome and Edge. There is no account, no server and no API key.
 
@@ -57,9 +57,22 @@ To update or finish a copy, run it again with the same courses ticked. It skips 
 
 The screenshots use made-up courses.
 
+## Files in your copy
+
+Click a file link and it opens in a pop-up, like on Canvas. **Download** saves the original file to your Downloads folder.
+
+Browsers don't let offline pages save files they can show, such as PDFs. To get around that, each PDF, picture, sound, video or text file up to 25 MB is stored twice, which makes the copy somewhat bigger. Larger ones open in a tab, where Ctrl+S saves them.
+
+## Search
+
+Press **Ctrl+K** (**Cmd+K** on a Mac) on any saved page to search all your saved courses at once: pages, assignments, files, discussions, quizzes and announcements. It looks at titles and page text, not inside PDFs or other files.
+
 ## What it can't save
 
-- **Quiz questions, outside tools, Inbox and account settings.** It never opens these.
+- **Quizzes you have not finished.** It never starts one. Finished attempts are saved with whatever results your teacher lets you see. If results can be opened only once, the page is left for you.
+- **Outside tools, Inbox and account settings.** This includes quizzes made with Canvas's newer "New Quizzes" tool.
+- **Notes a teacher drew on your file.** Grades, rubrics and written comments are saved, and so is your file, but not marks made on top of it.
+- **Previews of Word and PowerPoint files.** They download and open in their own program. PDFs, pictures and text show in the page.
 - **Videos hosted elsewhere**, such as YouTube. You get a link.
 - **Anything locked or hidden from your account.** It does not get around locks.
 - **Module pages Canvas would tick off as "viewed".** These are saved in a simpler style so nothing is ticked off for you. An option opens them anyway.

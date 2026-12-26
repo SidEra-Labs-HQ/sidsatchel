@@ -67,5 +67,10 @@ export async function offline() {
   await p.s('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 })
   p.path = () => p.eval(() => decodeURIComponent(location.pathname.split('/').pop()) + location.hash)
   p.click = async (sel, want) => { await p.until(s => !!document.querySelector(s), 8000, sel); await p.eval(s => document.querySelector(s).click(), sel); await p.until(w => document.title.includes(w) && document.readyState === 'complete', 8000, want) }
+  // A real mouse click. Browsers only allow repeated downloads after one.
+  p.press = async (sel, frame) => {
+    const [x, y] = await p.eval((s, f) => { const box = f && document.querySelector(f), e = (box ? box.contentDocument : document).querySelector(s); box?.scrollIntoView({ block: 'center' }); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), b = box ? box.getBoundingClientRect() : { x: 0, y: 0 }; return [b.x + r.x + r.width / 2, b.y + r.y + r.height / 2] }, sel, frame || null)
+    for (const type of ['mousePressed', 'mouseReleased']) await p.s('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 })
+  }
   return p
 }

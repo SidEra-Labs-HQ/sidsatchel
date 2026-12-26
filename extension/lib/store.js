@@ -103,3 +103,24 @@ export async function makeZips(entries, maxPart = 3.5e9, big = 0xffffffff) {
   finish()
   return zips
 }
+
+// Wraps a file's bytes in a tiny script, one character per byte, so an offline page can read them back.
+export function asScript(id, blob) {
+  const codes = []
+  for (const [k, v] of [[0, '\\x00'], [10, '\\n'], [13, '\\r'], [34, '\\"'], [92, '\\\\']]) codes[k] = new TextEncoder().encode(v)
+  const text = t => new TextEncoder().encode(t)
+  return blob.stream().pipeThrough(new TransformStream({
+    start(c) { c.enqueue(text(`CANVAS_SAVE("${id}","`)) },
+    transform(chunk, c) {
+      let from = 0
+      const parts = []
+      for (let i = 0; i < chunk.length; i++) { const e = codes[chunk[i]]; if (e) { parts.push(chunk.subarray(from, i), e); from = i + 1 } }
+      parts.push(chunk.subarray(from))
+      const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+      let at = 0
+      for (const p of parts) { out.set(p, at); at += p.length }
+      c.enqueue(out)
+    },
+    flush(c) { c.enqueue(text('")\n')) }
+  }))
+}
