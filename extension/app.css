@@ -1,0 +1,33 @@
+* { box-sizing: border-box }
+body { margin: 0; font: 15px/1.5 system-ui, "Segoe UI", sans-serif; color: #2D3B45; background: #F5F5F5 }
+main { max-width: 560px; margin: 32px auto; background: #fff; border: 1px solid #C7CDD1; border-radius: 8px; padding: 24px 28px }
+h1 { font-size: 1.35rem; margin: 0 0 8px; display: flex; gap: 10px; align-items: center }
+p { margin: 8px 0 }
+#msg:empty { display: none }
+#msg.bad { color: #C71F23 }
+.soft { color: #556572; font-size: .87rem }
+.line { display: flex; gap: 10px; align-items: center; margin: 6px 0 }
+.line input:not([type=checkbox]) { flex: 1; min-width: 0 }
+.all { margin-left: auto }
+input:not([type=checkbox]), select, button { font: inherit; padding: 7px 12px; border: 1px solid #8D959F; border-radius: 5px; background: #fff; color: inherit }
+button { cursor: pointer }
+button:hover { background: #F5F5F5 }
+button.main { background: #0374B5; border-color: #0374B5; color: #fff }
+button.main:hover { background: #025E92 }
+button:disabled { opacity: .5; cursor: default }
+.big { width: 100%; padding: 11px; font-weight: 600; margin-top: 14px }
+#courses { border: 1px solid #C7CDD1; border-radius: 6px; max-height: 340px; overflow: auto }
+#courses h2 { font-size: .8rem; margin: 0; padding: 6px 12px; background: #F5F5F5; color: #556572; position: sticky; top: 0 }
+#courses label { display: flex; gap: 10px; padding: 7px 12px; align-items: baseline }
+#courses label:hover { background: #fafbfb }
+#courses .off { color: #7a858d }
+details { margin-top: 14px }
+summary { cursor: pointer }
+details label { display: block; margin: 8px 0 }
+progress { width: 100%; height: 14px; accent-color: #0374B5 }
+#each { list-style: none; padding: 0; margin: 12px 0 }
+#each li { display: flex; gap: 12px; justify-content: space-between; padding: 6px 0; border-top: 1px solid #E8EAEC }
+#each li span:last-child { color: #556572; text-align: right; font-size: .87rem }
+ol { padding-left: 22px }
+table { border-collapse: collapse; width: 100%; font-size: .87rem; margin-top: 8px }
+td { border-top: 1px solid #E8EAEC; padding: 6px 8px 6px 0; vertical-align: top; overflow-wrap: anywhere }

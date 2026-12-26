@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "SidSatchel",
+  "version": "1.0.0",
+  "description": "Saves your own Canvas courses to this computer so you can open them without the internet.",
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_title": "Make an offline copy of my Canvas"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "permissions": [
+    "activeTab",
+    "storage",
+    "unlimitedStorage",
+    "power",
+    "downloads",
+    "scripting",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src https: http: 'self'; form-action 'none'; base-uri 'none'"
+  }
+}

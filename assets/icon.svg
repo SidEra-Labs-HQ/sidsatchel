@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="SidSatchel">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101A33"/><stop offset="1" stop-color="#060A16"/></linearGradient>
+<linearGradient id="bag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F9BFF"/><stop offset="1" stop-color="#0B43D6"/></linearGradient>
+<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D5E3F7"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<path d="M178 150v-22a42 42 0 0 1 42-42h72a42 42 0 0 1 42 42v22" fill="none" stroke="#DCE6F5" stroke-width="26" stroke-linecap="round"/>
+<rect x="76" y="142" width="360" height="284" rx="50" fill="url(#bag)"/>
+<path d="M76 330v46a50 50 0 0 0 50 50h260a50 50 0 0 0 50-50v-46z" fill="#062C9C" opacity=".45"/>
+<g transform="translate(256 284) scale(.4) translate(-500 -500)" fill="url(#s)">
+<path d="M230 402C340 270 450 218 600 218C690 218 770 220 840 225L645 320C590 316 530 318 480 326C400 340 380 385 440 398C520 408 610 412 693 420L823 518L645 697C470 700 270 750 110 820C250 740 420 690 560 620C670 565 690 500 560 475C490 462 420 458 365 464L412 523Z"/>
+</g>
+</svg>

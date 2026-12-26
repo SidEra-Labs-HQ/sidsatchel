@@ -1,0 +1,11 @@
+{
+  "name": "sidsatchel",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=4 \"test/*.test.mjs\"",
+    "test:unit": "node --test test/unit.test.mjs"
+  }
+}

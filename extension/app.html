@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SidSatchel</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+  <h1><img src="icons/48.png" alt="" width="28" height="28"> SidSatchel</h1>
+  <p id="msg" role="status"></p>
+
+  <form id="connect" hidden>
+    <label for="site">Your Canvas address</label>
+    <div class="line"><input id="site" placeholder="school.instructure.com" autocomplete="off" spellcheck="false"><button class="main">Show my courses</button></div>
+    <p class="soft">Sign in to Canvas in this browser first. This tool never sees your password. The browser will ask to allow access. That is only used while copying and is given back at the end.</p>
+  </form>
+
+  <section id="choose" hidden>
+    <div class="line top"><b id="who"></b><label class="all"><input type="checkbox" id="all"> Select all</label></div>
+    <div id="courses"></div>
+    <details>
+      <summary>Options</summary>
+      <label>Files to include <select id="limit"><option value="">All files</option><option value="500">Up to 500 MB each</option><option value="100">Up to 100 MB each</option><option value="25">Up to 25 MB each</option><option value="0">No files, pages only</option></select></label>
+      <label><input type="checkbox" id="unviewed"> Also open pages that Canvas will mark as viewed by you</label>
+      <label><input type="checkbox" id="again"> Copy everything again, not only what changed</label>
+      <label id="folderline"><input type="checkbox" id="folder"> Save into a folder I pick, instead of a zip in Downloads</label>
+      <button id="forget" type="button">Delete the browser's working copy</button>
+    </details>
+    <button id="start" class="main big">Copy my Canvas</button>
+  </section>
+
+  <section id="work" hidden>
+    <progress id="bar" max="1" value="0"></progress>
+    <p id="now" class="soft"></p>
+    <ul id="each"></ul>
+    <button id="stop">Stop</button>
+  </section>
+
+  <section id="done" hidden>
+    <div id="how"></div>
+    <button id="show" class="main" hidden>Show in Downloads</button>
+    <button id="more">Back to courses</button>
+    <details id="issuebox"><summary id="issuesum"></summary><table id="issues"></table></details>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
