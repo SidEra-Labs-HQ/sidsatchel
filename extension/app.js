@@ -1,7 +1,7 @@
 import { Canvas, isStop } from './lib/canvas.js'
 import { listCourses, runCopy } from './lib/run.js'
 import { Crawler } from './lib/crawl.js'
-import { Store, makeZips } from './lib/store.js'
+import { Store, makeZip } from './lib/store.js'
 import { cleanName } from './lib/names.js'
 
 const $ = id => document.getElementById(id)
@@ -124,21 +124,20 @@ function draw(p) {
 }
 
 async function saveZip(store) {
-  $('now').textContent = 'Putting everything into one zip...'
+  clearTimeout(queued); queued = 0 // a late progress line must not cover this one
+  $('stop').disabled = true
+  $('now').textContent = 'Putting everything into one zip. This can take a few minutes. Keep this tab open.'
   async function* files() { for await (const f of store.all()) if (f.path !== 'data/state.json') yield f }
-  const zips = await makeZips(files())
+  const zip = await makeZip(files())
   const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-')
-  for (const [i, z] of zips.entries()) {
-    const url = URL.createObjectURL(z)
-    const id = await chrome.downloads.download({ url, filename: `Canvas Offline ${day}${zips.length > 1 ? ` part ${i + 1}` : ''}.zip`, conflictAction: 'uniquify', saveAs: false })
-    await new Promise((ok, no) => {
-      const on = x => { if (x.id !== id || !x.state) return; if (x.state.current === 'in_progress') return; chrome.downloads.onChanged.removeListener(on); URL.revokeObjectURL(url); x.state.current === 'complete' ? ok() : no(new Error('The zip could not be saved to Downloads. Check that there is enough free space, then run the copy again. It will be quick.')) }
-      chrome.downloads.onChanged.addListener(on)
-      chrome.downloads.search({ id }).then(([x]) => x && on({ id, state: { current: x.state } }))
-    })
-    saved = id
-  }
-  saved = { id: saved, parts: zips.length }
+  const url = URL.createObjectURL(zip)
+  const id = await chrome.downloads.download({ url, filename: `Canvas Offline ${day}.zip`, conflictAction: 'uniquify', saveAs: false })
+  await new Promise((ok, no) => {
+    const on = x => { if (x.id !== id || !x.state) return; if (x.state.current === 'in_progress') return; chrome.downloads.onChanged.removeListener(on); URL.revokeObjectURL(url); x.state.current === 'complete' ? ok() : no(new Error('The zip could not be saved to Downloads. Check that there is enough free space, then run the copy again. It will be quick.')) }
+    chrome.downloads.onChanged.addListener(on)
+    chrome.downloads.search({ id }).then(([x]) => x && on({ id, state: { current: x.state } }))
+  })
+  saved = { id }
 }
 
 function finish(p, folder) {
@@ -147,7 +146,7 @@ function finish(p, folder) {
   say(why || 'Done. Your Canvas is saved.', !!why)
   const open = h('li', {}, 'Open ', h('b', { textContent: 'index.html' }), '. It works without the internet.')
   $('how').replaceChildren(folder ? h('ol', {}, h('li', {}, 'Go to the folder ', h('b', { textContent: folder }), '.'), open)
-    : zip ? h('ol', {}, h('li', {}, zip.parts > 1 ? `Go to Downloads. There are ${zip.parts} zips. Extract them all into the same folder.` : 'Go to Downloads. Right-click the Canvas Offline zip and pick Extract All.'), open) : '')
+    : zip ? h('ol', {}, h('li', {}, 'Go to Downloads. Right-click the Canvas Offline zip and pick Extract All.'), open) : '')
   $('show').hidden = !zip
   if (zip) { $('show').onclick = () => chrome.downloads.show(zip.id) }
   saved = null

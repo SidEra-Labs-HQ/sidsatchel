@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SidSatchel",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Saves your own Canvas courses to this computer so you can open them without the internet.",
   "minimum_chrome_version": "116",
   "action": {

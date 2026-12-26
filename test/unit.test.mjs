@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cleanName, freePath } from '../extension/lib/names.js'
-import { crc32, makeZips } from '../extension/lib/store.js'
+import { crc32, makeZip } from '../extension/lib/store.js'
 import { Pool } from '../extension/lib/canvas.js'
 import '../extension/viewer/links.js'
 const { parse, normId, pageKey } = globalThis.COLinks
@@ -55,19 +55,19 @@ test('checksums and the job limit work', async () => {
   assert.equal(most, 3)
 })
 
-test('big files get their own Zip64 zip that Windows can open', async () => {
+test('one zip holds everything, even past the old size and count limits', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sidsatchel-zip-'))
   try {
-    const body = 'x'.repeat(5000), all = [['a.txt', 'small'], ['big/huge file é.bin', body], ['b.txt', 'last']].map(([path, b]) => ({ path, file: new Blob([b]) }))
-    // Pretends 4 GB is 4000 bytes, so the test stays quick.
-    const zips = await makeZips(all, 3500, 4000)
-    assert.equal(zips.length, 3)
-    for (const [i, z] of zips.entries()) {
-      writeFileSync(join(dir, i + '.zip'), Buffer.from(await z.arrayBuffer()))
-      execFileSync('powershell', ['-NoProfile', '-Command', `$ErrorActionPreference='Stop'; Add-Type -A System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory('${join(dir, i + '.zip')}', '${join(dir, 'out' + i)}')`])
+    const all = { 'a.txt': 'small', 'big/huge file é.bin': 'x'.repeat(5000), 'b.txt': 'after the limit', 'c/huge too.bin': 'y'.repeat(6000), 'c/d.txt': 'last' }
+    const entries = Object.entries(all).map(([path, b]) => ({ path, file: new Blob([b]) }))
+    // The first pretends 4 GB is 4000 bytes, the second that 3 files are too many, so the test stays quick.
+    for (const [i, limits] of [[4000], [undefined, 3], []].entries()) {
+      const zip = join(dir, i + '.zip')
+      writeFileSync(zip, Buffer.from(await (await makeZip(entries, ...limits)).arrayBuffer()))
+      const outs = [join(dir, 'net' + i), join(dir, 'tar' + i)]
+      execFileSync('powershell', ['-NoProfile', '-Command', `$ErrorActionPreference='Stop'; Add-Type -A System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory('${zip}', '${outs[0]}')`])
+      mkdirSync(outs[1]); execFileSync('C:/Windows/System32/tar.exe', ['-xf', zip, '-C', outs[1]])
+      for (const out of outs) for (const [path, body] of Object.entries(all)) assert.equal(readFileSync(join(out, path), 'utf8'), body, path)
     }
-    assert.equal(readFileSync(join(dir, 'out1/big/huge file é.bin'), 'utf8'), body)
-    assert.equal(readFileSync(join(dir, 'out0/a.txt'), 'utf8'), 'small')
-    assert.equal(readFileSync(join(dir, 'out2/b.txt'), 'utf8'), 'last')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
