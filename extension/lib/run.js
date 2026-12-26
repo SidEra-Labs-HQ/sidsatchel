@@ -5,9 +5,9 @@ import { planCourse, noteItems } from './crawl.js'
 import { asScript } from './store.js'
 import '../viewer/links.js'
 
-const { normId, kindOf } = globalThis.COLinks
+const { normId, kindOf, officeOf } = globalThis.COLinks
 const SAVE_MAX = 25 * 1048576
-const VIEWER = ['simple.html', 'viewer/offline.js', 'viewer/viewer.css', 'viewer/viewer.js', 'viewer/links.js', 'viewer/files.js', 'viewer/search.js', 'viewer/icons.js', 'viewer/THIRD-PARTY.txt', 'viewer/fonts/lato-400.woff2', 'viewer/fonts/lato-700.woff2', 'viewer/fonts/LATO-LICENSE.txt']
+const VIEWER = ['simple.html', 'viewer/offline.js', 'viewer/viewer.css', 'viewer/viewer.js', 'viewer/links.js', 'viewer/files.js', 'viewer/office.js', 'viewer/search.js', 'viewer/icons.js', 'viewer/THIRD-PARTY.txt', 'viewer/fonts/lato-400.woff2', 'viewer/fonts/lato-700.woff2', 'viewer/fonts/LATO-LICENSE.txt']
 const PALETTE = ['#0B7A9B', '#B3446C', '#4A7C2C', '#8A4FBE', '#C2571A', '#2F6FBF', '#A8323E', '#1F7F6B', '#7A5C1E', '#5B5FC7']
 const EXT = { 'image/svg+xml': 'svg', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }
 
@@ -105,10 +105,10 @@ export async function runCopy({ canvas, user, courses, store, options = {}, onPr
     job.rec.path = job.path
     await saveTwin(job)
   }
-  // Offline pages can't save a file that the browser is able to show, so those also get a copy the Download button can use.
+  // Offline pages can't read or save a file that sits next to them, so files we can show also get a copy that the pop-up can use.
   async function saveTwin(job) {
     const size = await store.size(job.path), path = `data/save/${job.id}.js`, mark = `${job.at} ${size}`
-    if (!kindOf(job.path) || size > SAVE_MAX || size < 1) return
+    if (!(kindOf(job.path) || officeOf(job.path)) || size > SAVE_MAX || size < 1) return
     if (state.saves[job.id] !== mark || await store.size(path) < 1) {
       await store.save(path, asScript(job.id, await store.file(job.path)))
       state.saves[job.id] = mark

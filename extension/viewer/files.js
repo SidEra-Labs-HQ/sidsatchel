@@ -1,7 +1,7 @@
 /* The file pop-up and the Download button in the saved copy. No internet needed. */
 (function () {
   'use strict'
-  const { kindOf } = window.COLinks
+  const { kindOf, officeOf } = window.COLinks
   const make = (tag, css, props) => { const e = Object.assign(document.createElement(tag), props); e.style.cssText = css || ''; return e }
   const link = f => f.up + f.path.split('/').map(encodeURIComponent).join('/')
   const nameOf = f => f.name || (f.path || '').split('/').pop() || 'File'
@@ -70,6 +70,7 @@
     else if (kind === 'pdf' || kind === 'text') { const i = make('iframe', 'width:100%;height:100%;border:0;background:#fff', { title: nameOf(f) }); if (kind === 'text') i.setAttribute('sandbox', ''); i.src = link(f); body.append(i) }
     else if (kind === 'image') body.append(make('img', 'max-width:100%;max-height:100%;background:#fff', { src: link(f), alt: nameOf(f) }))
     else if (kind) body.append(make(kind, 'max-width:100%;max-height:100%', { src: link(f), controls: true }))
+    else if (f.save && officeOf(f.path)) { body.append(note('Opening...')); office(f).then(e => { if (body.isConnected) body.replaceChildren(e) }) }
     else body.append(note('This kind of file opens in its own program. Press Download, then open it from your Downloads folder.'))
     back.append(bar, ...(bar.facts ? [bar.facts] : []), body)
     const key = e => { if (e.key === 'Escape') close() }
@@ -79,6 +80,16 @@
     document.body.append(back)
     x.focus()
   }
+  // Word, Excel and PowerPoint files, drawn by our own reader.
+  let reader
+  async function office(f) {
+    try {
+      const data = bytes(await load(f))
+      reader ||= new Promise((ok, no) => { const s = make('script', '', { src: f.up + 'viewer/office.js', onload: ok, onerror: no }); document.head.append(s) })
+      await reader
+      return await window.CO_OFFICE(data, f.path)
+    } catch { return note('This file could not be shown here. Press Download, then open it from your Downloads folder.') }
+  }
   const note = text => make('p', 'background:#fff;border-radius:6px;padding:28px 32px;max-width:520px;margin:0;text-align:center', { textContent: text })
-  window.CO_FILES = { show, save }
+  window.CO_FILES = { show, save, office }
 })()

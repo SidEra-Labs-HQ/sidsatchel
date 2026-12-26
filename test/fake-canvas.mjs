@@ -3,6 +3,7 @@
 import { createServer } from 'node:http'
 import { deflateSync } from 'node:zlib'
 import { crc32 } from '../extension/lib/store.js'
+import { docx, xlsx, pptx } from './office.mjs'
 
 export function png(w, h, rgb) {
   const raw = Buffer.alloc((w * 3 + 1) * h)
@@ -41,6 +42,9 @@ export async function startFake({ limitEvery = 0 } = {}) {
   file(602, 'reply photo.png', 'image/png', png(40, 40, [200, 60, 60]), 99, { hiddenFromList: true })
   file(603, 'Linked only.pdf', 'application/pdf', pdf('Linked only'), 98, { hiddenFromList: true })
   file(606, 'Hidden but linked.pdf', 'application/pdf', pdf('Hidden but linked'), 31, { hidden: true, hidden_for_user: true })
+  file(607, 'Fern report.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', docx(), 31)
+  file(608, 'Sign-ups.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xlsx(), 31)
+  file(609, 'Slides.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', pptx(), 31)
   file(604, 'Events.pdf', 'application/pdf', pdf('Events'), 97, { hiddenFromList: true })
   file(605, 'Button only.pdf', 'application/pdf', Buffer.from(Array.from({ length: 5000 }, (_, i) => i % 256)), 97, { hiddenFromList: true })
   const fjson = f => { const { body, hiddenFromList, ...r } = f; return { ...r, url: f.url ?? `${O}/files/${f.id}/download?download_frd=1&verifier=v${f.id}` } }
@@ -54,7 +58,7 @@ export async function startFake({ limitEvery = 0 } = {}) {
     { id: '1004', access_restricted_by_date: true }
   ]
   const lesson = () => `<h2 id="top">Leaves</h2><p>${ctl.lessonText}</p><p><img src="${O}/courses/1001/files/502/preview" alt="A leaf" width="320" data-api-endpoint="x"></p>
-    <p><a id="to-assign" href="${O}/courses/1001/assignments/301">Do the essay</a> <a id="to-file" href="${O}/courses/1001/files/501?wrap=1">Slides</a> <a id="to-linked" href="/courses/1001/files/603/download?wrap=1">Linked file</a> <a id="to-once" href="/courses/1001/quizzes/702">Quiz two</a> <a id="to-page" href="/courses/1001/pages/hidden-extra">Extra page</a> <a id="to-out" href="https://example.org/plants">Outside</a> <a id="to-locked" href="/courses/1001/files/506">Answers</a> <a id="pop" class="instructure_file_link preview_in_overlay" title="Week 1 slides.pdf" href="${O}/courses/1001/files/501?wrap=1">Slides</a><a id="pop-down" class="file_download_btn" role="button" download href="${O}/courses/1001/files/501/download?download_frd=1">down</a> <a id="hid" class="preview_in_overlay" href="${O}/courses/1001/files/606?wrap=1">Hidden</a> <a id="far" class="preview_in_overlay" title="Events.pdf" href="${O}/courses/2002/files/604?wrap=1">Events</a> <a id="far2" class="preview_in_overlay" title="Button only.pdf" href="${O}/courses/2002/files/605?wrap=1">Button only</a> <a id="no" class="preview_in_overlay" title="Never.pdf" href="${O}/courses/2002/files/699?wrap=1">Never</a> <a id="to-hist" href="/courses/1002">History course</a></p>
+    <p><a id="to-assign" href="${O}/courses/1001/assignments/301">Do the essay</a> <a id="to-file" href="${O}/courses/1001/files/501?wrap=1">Slides</a> <a id="to-linked" href="/courses/1001/files/603/download?wrap=1">Linked file</a> <a id="to-once" href="/courses/1001/quizzes/702">Quiz two</a> <a id="to-page" href="/courses/1001/pages/hidden-extra">Extra page</a> <a id="to-out" href="https://example.org/plants">Outside</a> <a id="to-locked" href="/courses/1001/files/506">Answers</a> <a id="pop" class="instructure_file_link preview_in_overlay" title="Week 1 slides.pdf" href="${O}/courses/1001/files/501?wrap=1">Slides</a><a id="pop-down" class="file_download_btn" role="button" download href="${O}/courses/1001/files/501/download?download_frd=1">down</a> <a id="doc" class="instructure_file_link" href="${O}/courses/1001/files/607?wrap=1">Report</a> <a id="xls" class="instructure_file_link" href="${O}/courses/1001/files/608?wrap=1">Sign-ups</a> <a id="ppt" class="instructure_file_link" href="${O}/courses/1001/files/609?wrap=1">Deck</a> <a id="hid" class="preview_in_overlay" href="${O}/courses/1001/files/606?wrap=1">Hidden</a> <a id="far" class="preview_in_overlay" title="Events.pdf" href="${O}/courses/2002/files/604?wrap=1">Events</a> <a id="far2" class="preview_in_overlay" title="Button only.pdf" href="${O}/courses/2002/files/605?wrap=1">Button only</a> <a id="no" class="preview_in_overlay" title="Never.pdf" href="${O}/courses/2002/files/699?wrap=1">Never</a> <a id="to-hist" href="/courses/1002">History course</a></p>
     <p><img class="equation_image" src="/equation_images/x%255E2" alt="LaTeX: x^2"></p>
     <iframe title="Welcome video" src="${O}/media_objects_iframe/m-abc123?type=video" width="400" height="225"></iframe>
     <iframe title="Plant film" src="${F}/embed/film" width="400" height="225"></iframe>`

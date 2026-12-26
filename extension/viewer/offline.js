@@ -3,7 +3,7 @@
   'use strict'
   const M = window.CANVAS_MAP
   if (!M) return
-  const { parse, pageKey, fileId } = window.COLinks
+  const { parse, pageKey, fileId, officeOf } = window.COLinks
   const up = '../'
   const enc = p => up + p.split('/').map(encodeURIComponent).join('/')
   const here = M.keys[decodeURIComponent(location.pathname.split('/').pop())]
@@ -73,6 +73,10 @@
       const pic = !/\.(pdf|txt)$/i.test(file), v = doc.createElement(pic ? 'img' : 'iframe')
       v.src = enc(file); v.style.cssText = pic ? 'max-width:100%' : 'width:100%;height:80vh;border:1px solid #C7CDD1'
       box.replaceWith(v); return
+    }
+    if (file && officeOf(file) && M.saves?.[own]) {
+      box.style.cssText += ';height:80vh;border:1px solid #C7CDD1;overflow:hidden'
+      return tools.then(t => t?.office({ id: own, up, path: file })).then(e => e && box.replaceChildren(e))
     }
     if (file) { box.dataset.coTitle = file.split('/').pop(); box.dataset.coEmbed = '' }
     box.style.cssText += ';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;padding:16px;border:1px solid #C7CDD1;background:#F5F5F5;color:#2D3B45;text-align:center'

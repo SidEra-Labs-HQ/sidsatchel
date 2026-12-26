@@ -54,6 +54,9 @@
   // What a browser can show by itself. '' means it saves the file instead.
   const kindOf = p => /\.pdf$/i.test(p) ? 'pdf' : /\.(png|jpe?g|gif|webp|svg|bmp|avif|ico)$/i.test(p) ? 'image' : /\.(mp4|webm|m4v|ogv|mov)$/i.test(p) ? 'video' : /\.(mp3|m4a|wav|ogg|aac|flac|opus)$/i.test(p) ? 'audio' : /\.(txt|csv|json|xml|md|html?|css|js|log)$/i.test(p) ? 'text' : ''
 
+  // Files our own reader can show.
+  const officeOf = p => /\.(docx|docm|dotx|xlsx|xlsm|pptx|pptm|ppsx)$/i.test(p)
+
   // Which file a link is about. Canvas also puts the number after a "?" on submission and file-list pages.
   function fileId(href, origin, courseId) {
     let u
@@ -64,5 +67,5 @@
     const l = parse(href, origin, courseId)
     return l && l.kind === 'file' ? l.id : null
   }
-  root.COLinks = { parse, normId, slug, pageKey, kindOf, fileId }
+  root.COLinks = { parse, normId, slug, pageKey, kindOf, officeOf, fileId }
 })(globalThis)

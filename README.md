@@ -61,7 +61,9 @@ The screenshots use made-up courses.
 
 Click a file link and it opens in a pop-up, like on Canvas. **Download** saves the original file to your Downloads folder.
 
-Browsers don't let offline pages save files they can show, such as PDFs. To get around that, each PDF, picture, sound, video or text file up to 25 MB is stored twice, which makes the copy somewhat bigger. Larger ones open in a tab, where Ctrl+S saves them.
+PDFs, pictures, sound, video, text, Word, Excel and PowerPoint files show in the pop-up. This works offline, and nothing is sent anywhere.
+
+Browsers don't let offline pages read or save the files next to them. To get around that, each of these files up to 25 MB is stored twice, which makes the copy somewhat bigger. Larger ones open in a tab, where Ctrl+S saves them.
 
 ## Search
 
@@ -72,7 +74,7 @@ Press **Ctrl+K** (**Cmd+K** on a Mac) on any saved page to search all your saved
 - **Quizzes you have not finished.** It never starts one. Finished attempts are saved with whatever results your teacher lets you see. If results can be opened only once, the page is left for you.
 - **Outside tools, Inbox and account settings.** This includes quizzes made with Canvas's newer "New Quizzes" tool.
 - **Notes a teacher drew on your file.** Grades, rubrics and written comments are saved, and so is your file, but not marks made on top of it.
-- **Previews of Word and PowerPoint files.** They download and open in their own program. PDFs, pictures and text show in the page.
+- **Exact previews of Word, Excel and PowerPoint files.** The pop-up shows their text, tables, pictures and slides, but layout can differ a little, and charts don't show. The downloaded file is always the original. Older `.doc`, `.xls` and `.ppt` files only download.
 - **Videos hosted elsewhere**, such as YouTube. You get a link.
 - **Anything locked or hidden from your account.** It does not get around locks.
 - **Module pages Canvas would tick off as "viewed".** These are saved in a simpler style so nothing is ticked off for you. An option opens them anyway.
