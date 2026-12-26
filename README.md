@@ -49,7 +49,7 @@ The browser may warn that it can't verify the extension. It shows this for exten
 
 <p align="center"><img src="assets/copying.png" alt="A progress bar with the page and file count for each course" width="480"></p>
 
-**4. Open your copy.** Go to Downloads, extract the `Canvas Offline` zip, and open `index.html`. If there are several zips, extract them all into the same folder.
+**4. Open your copy.** Go to Downloads, extract the `Canvas Offline` zip, and open `index.html`. Large copies come as several zips, and a file over 4 GB gets its own. Extract them all into the same folder.
 
 <p align="center"><img src="assets/done.png" alt="The finished screen with a Show in Downloads button and a list of things to know" width="480"></p>
 
@@ -62,7 +62,6 @@ The screenshots use made-up courses.
 - **Quiz questions, outside tools, Inbox and account settings.** It never opens these.
 - **Videos hosted elsewhere**, such as YouTube. You get a link.
 - **Anything locked or hidden from your account.** It does not get around locks.
-- **Files over 4 GB in a zip.** They are listed at the end. In Chrome or Edge, use **Options > Save into a folder I pick** instead. Brave has no folder picker, so download those from Canvas yourself.
 - **Module pages Canvas would tick off as "viewed".** These are saved in a simpler style so nothing is ticked off for you. An option opens them anyway.
 
 The end screen lists what was missed and why.

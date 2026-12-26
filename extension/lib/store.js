@@ -61,35 +61,45 @@ export function crc32(bytes, crc = 0) {
   return ~crc >>> 0
 }
 
-// Plain, uncompressed zip files. Splits into parts so that each stays under the 4 GB zip limit.
-export async function makeZips(entries, maxPart = 3.5e9) {
-  const zips = [], tooBig = []
-  let parts, central, offset, count
-  const start = () => { parts = []; central = []; offset = 0; count = 0 }
+// Plain, uncompressed zip files, split into parts of up to 3.5 GB. A bigger file gets a part of its own,
+// written in the Zip64 format, which Windows, macOS and 7-Zip all open.
+export async function makeZips(entries, maxPart = 3.5e9, big = 0xffffffff) {
+  const zips = []
+  let parts, central, offset, count, wide
+  const start = () => { parts = []; central = []; offset = 0; count = 0; wide = false }
   const finish = () => {
     if (!count) return
     const size = central.reduce((n, p) => n + p.byteLength, 0)
+    const more = []
+    if (wide) {
+      const z = new DataView(new ArrayBuffer(76))
+      z.setUint32(0, 0x06064b50, true); z.setBigUint64(4, 44n, true); z.setUint16(12, 45, true); z.setUint16(14, 45, true)
+      z.setBigUint64(24, BigInt(count), true); z.setBigUint64(32, BigInt(count), true); z.setBigUint64(40, BigInt(size), true); z.setBigUint64(48, BigInt(offset), true)
+      z.setUint32(56, 0x07064b50, true); z.setBigUint64(64, BigInt(offset + size), true); z.setUint32(72, 1, true)
+      more.push(z)
+    }
     const end = new DataView(new ArrayBuffer(22))
     end.setUint32(0, 0x06054b50, true); end.setUint16(8, count, true); end.setUint16(10, count, true)
-    end.setUint32(12, size, true); end.setUint32(16, offset, true)
-    zips.push(new Blob([...parts, ...central, end], { type: 'application/zip' }))
+    end.setUint32(12, size, true); end.setUint32(16, wide ? 0xffffffff : offset, true)
+    zips.push(new Blob([...parts, ...central, ...more, end], { type: 'application/zip' }))
   }
   start()
   for await (const { path, file } of entries) {
-    if (file.size > 4e9) { tooBig.push(path); continue }
     if (count && (offset + file.size > maxPart || count >= 65000)) { finish(); start() }
     let crc = 0
     for (const r = file.stream().getReader(); ;) { const { done, value } = await r.read(); if (done) break; crc = crc32(value, crc) }
     const name = new TextEncoder().encode(path)
+    const huge = file.size >= big, extra = new DataView(new ArrayBuffer(huge ? 20 : 0)), short = huge ? 0xffffffff : file.size
+    if (huge) { wide = true; extra.setUint16(0, 1, true); extra.setUint16(2, 16, true); extra.setBigUint64(4, BigInt(file.size), true); extra.setBigUint64(12, BigInt(file.size), true) }
     const common = new DataView(new ArrayBuffer(26))
-    common.setUint16(0, 20, true); common.setUint16(2, 0x0800, true); common.setUint16(8, 0x21, true)
-    common.setUint32(10, crc, true); common.setUint32(14, file.size, true); common.setUint32(18, file.size, true); common.setUint16(22, name.length, true)
-    parts.push(Uint8Array.of(0x50, 0x4b, 3, 4), common, name, file)
+    common.setUint16(0, huge ? 45 : 20, true); common.setUint16(2, 0x0800, true); common.setUint16(8, 0x21, true)
+    common.setUint32(10, crc, true); common.setUint32(14, short, true); common.setUint32(18, short, true); common.setUint16(22, name.length, true); common.setUint16(24, extra.byteLength, true)
+    parts.push(Uint8Array.of(0x50, 0x4b, 3, 4), common, name, extra, file)
     const tail = new DataView(new ArrayBuffer(14)); tail.setUint32(10, offset, true)
-    central.push(Uint8Array.of(0x50, 0x4b, 1, 2, 20, 0), common, tail, name)
-    offset += 30 + name.length + file.size
+    central.push(Uint8Array.of(0x50, 0x4b, 1, 2, huge ? 45 : 20, 0), common, tail, name, extra)
+    offset += 30 + name.length + extra.byteLength + file.size
     count++
   }
   finish()
-  return { zips, tooBig }
+  return zips
 }

@@ -1,7 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { cleanName, freePath } from '../extension/lib/names.js'
-import { crc32 } from '../extension/lib/store.js'
+import { crc32, makeZips } from '../extension/lib/store.js'
 import { Pool } from '../extension/lib/canvas.js'
 import '../extension/viewer/links.js'
 const { parse, normId, pageKey } = globalThis.COLinks
@@ -49,4 +53,21 @@ test('checksums and the job limit work', async () => {
   const p = new Pool(3); let now = 0, most = 0
   await Promise.all(Array.from({ length: 20 }, () => p.run(async () => { most = Math.max(most, ++now); await new Promise(r => setTimeout(r, 2)); now-- })))
   assert.equal(most, 3)
+})
+
+test('big files get their own Zip64 zip that Windows can open', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sidsatchel-zip-'))
+  try {
+    const body = 'x'.repeat(5000), all = [['a.txt', 'small'], ['big/huge file é.bin', body], ['b.txt', 'last']].map(([path, b]) => ({ path, file: new Blob([b]) }))
+    // Pretends 4 GB is 4000 bytes, so the test stays quick.
+    const zips = await makeZips(all, 3500, 4000)
+    assert.equal(zips.length, 3)
+    for (const [i, z] of zips.entries()) {
+      writeFileSync(join(dir, i + '.zip'), Buffer.from(await z.arrayBuffer()))
+      execFileSync('powershell', ['-NoProfile', '-Command', `$ErrorActionPreference='Stop'; Add-Type -A System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory('${join(dir, i + '.zip')}', '${join(dir, 'out' + i)}')`])
+    }
+    assert.equal(readFileSync(join(dir, 'out1/big/huge file é.bin'), 'utf8'), body)
+    assert.equal(readFileSync(join(dir, 'out0/a.txt'), 'utf8'), 'small')
+    assert.equal(readFileSync(join(dir, 'out2/b.txt'), 'utf8'), 'last')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

@@ -126,7 +126,7 @@ function draw(p) {
 async function saveZip(store) {
   $('now').textContent = 'Putting everything into one zip...'
   async function* files() { for await (const f of store.all()) if (f.path !== 'data/state.json') yield f }
-  const { zips, tooBig } = await makeZips(files())
+  const zips = await makeZips(files())
   const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-')
   for (const [i, z] of zips.entries()) {
     const url = URL.createObjectURL(z)
@@ -138,7 +138,7 @@ async function saveZip(store) {
     })
     saved = id
   }
-  saved = { id: saved, parts: zips.length, tooBig }
+  saved = { id: saved, parts: zips.length }
 }
 
 function finish(p, folder) {
@@ -151,7 +151,7 @@ function finish(p, folder) {
   $('show').hidden = !zip
   if (zip) { $('show').onclick = () => chrome.downloads.show(zip.id) }
   saved = null
-  const list = [...(p.general || []).map(i => ({ ...i, course: 'Canvas' })), ...p.courses.flatMap(c => (c.issues || []).map(i => ({ ...i, course: c.name }))), ...(zip?.tooBig || []).map(f => ({ name: f, reason: 'Over 4 GB, too big for a zip. Use the folder option', course: '' }))]
+  const list = [...(p.general || []).map(i => ({ ...i, course: 'Canvas' })), ...p.courses.flatMap(c => (c.issues || []).map(i => ({ ...i, course: c.name })))]
   if (p.held) list.unshift({ name: `${p.held} page${p.held === 1 ? '' : 's'}`, course: '', reason: 'Saved in the simple style, because opening them marks them as viewed on Canvas. To open them anyway, see Options' })
   $('issuesum').textContent = list.length ? `${list.length} things to know` : 'Everything was copied exactly'
   $('issues').replaceChildren(...list.map(i => h('tr', {}, h('td', {}, i.name + (i.course ? ` (${i.course})` : '')), h('td', {}, i.reason))))
